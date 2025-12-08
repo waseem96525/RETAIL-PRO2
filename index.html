@@ -989,21 +989,44 @@
         <div class="tab-content" id="inventoryTab">
             <div class="inventory-section">
                 <div class="section-header">
-                    <h2><i class="fas fa-boxes"></i> Product Inventory</h2>
-                    <div style="display: flex; gap: 10px;">
+                    <h2><i class="fas fa-boxes"></i> Stock Management</h2>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                         <button class="btn btn-success" id="addProductBtn">
                             <i class="fas fa-plus"></i> Add Product
                         </button>
                         <button class="btn btn-info" id="importProductsBtn">
                             <i class="fas fa-file-import"></i> Import
                         </button>
+                        <button class="btn" id="manageVendorsBtn" style="background: linear-gradient(to right, #7209b7, #560bad);">
+                            <i class="fas fa-truck"></i> Vendors
+                        </button>
+                        <button class="btn" id="purchaseOrdersBtn" style="background: linear-gradient(to right, #f77f00, #d62828);">
+                            <i class="fas fa-file-invoice"></i> Purchase Orders
+                        </button>
+                        <button class="btn btn-warning" id="stockTransferBtn">
+                            <i class="fas fa-exchange-alt"></i> Stock Transfer
+                        </button>
+                        <button class="btn" id="stockAdjustmentBtn" style="background: linear-gradient(to right, #06ffa5, #06d6a0);">
+                            <i class="fas fa-edit"></i> Adjustment
+                        </button>
                     </div>
+                </div>
+                
+                <!-- Reorder Alerts Section -->
+                <div id="reorderAlertsSection" style="background: linear-gradient(135deg, rgba(255,107,107,0.15), rgba(255,159,64,0.1)); border-left: 4px solid #ff6b6b; padding: 15px; border-radius: 8px; margin-bottom: 20px; display: none;">
+                    <h3 style="color: #ff6b6b; margin-bottom: 12px; display: flex; align-items: center; gap: 10px;">
+                        <i class="fas fa-bell"></i> Reorder Alerts
+                        <span id="reorderAlertCount" style="background: #ff6b6b; color: white; padding: 2px 10px; border-radius: 12px; font-size: 0.85rem;">0</span>
+                    </h3>
+                    <div id="reorderAlertsList" style="display: grid; gap: 10px;"></div>
                 </div>
                 
                 <div class="quick-actions">
                     <button class="btn btn-sm" id="filterLowStockBtn">Low Stock (<5)</button>
                     <button class="btn btn-sm btn-danger" id="filterOutOfStockBtn">Out of Stock</button>
+                    <button class="btn btn-sm" id="filterReorderBtn" style="background: linear-gradient(to right, #ff6b6b, #ee5a6f);">Below Reorder Level</button>
                     <button class="btn btn-sm btn-info" id="exportInventoryBtn">Export CSV</button>
+                    <button class="btn btn-sm" id="resetFilterBtn">Show All</button>
                 </div>
                 
                 <table class="inventory-table">
@@ -1017,6 +1040,9 @@
                             <th>Cost Price</th>
                             <th>Selling Price</th>
                             <th>Stock</th>
+                            <th>Reorder Level</th>
+                            <th>Location</th>
+                            <th>Vendor</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -1225,9 +1251,31 @@
                     <label for="productPrice">Selling Price (₹) *</label>
                     <input type="number" id="productPrice" step="0.01" placeholder="Sale price" required min="0">
                 </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label for="productStock">Stock Quantity *</label>
+                        <input type="number" id="productStock" required min="0">
+                    </div>
+                    <div class="form-group">
+                        <label for="productReorderLevel">Reorder Level *</label>
+                        <input type="number" id="productReorderLevel" placeholder="Min stock before reorder" required min="0" value="5">
+                    </div>
+                </div>
                 <div class="form-group">
-                    <label for="productStock">Stock Quantity *</label>
-                    <input type="number" id="productStock" required min="0">
+                    <label for="productLocation">Storage Location</label>
+                    <select id="productLocation">
+                        <option value="Main Store">Main Store</option>
+                        <option value="Warehouse">Warehouse</option>
+                        <option value="Store A">Store A</option>
+                        <option value="Store B">Store B</option>
+                        <option value="Godown">Godown</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="productVendor">Vendor/Supplier</label>
+                    <select id="productVendor">
+                        <option value="">Select Vendor</option>
+                    </select>
                 </div>
                 <div class="form-group">
                     <label for="productBarcode">Barcode (Optional)</label>
@@ -1333,6 +1381,314 @@
                 <div class="form-actions">
                     <button type="button" class="btn btn-danger" id="cancelSettingsBtn">Cancel</button>
                     <button type="button" class="btn btn-success" id="saveSettingsBtn">Save Settings</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Vendor Management Modal -->
+    <div class="modal-overlay hidden" id="vendorModal">
+        <div class="modal" style="max-width: 900px;">
+            <div class="modal-header">
+                <h2><i class="fas fa-truck"></i> Vendor Management</h2>
+                <button class="modal-close" id="closeVendorModal">&times;</button>
+            </div>
+            <div style="padding: 20px;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+                    <h3 style="color: #4cc9f0;">Vendor List</h3>
+                    <button class="btn btn-success btn-sm" id="addVendorBtn">
+                        <i class="fas fa-plus"></i> Add Vendor
+                    </button>
+                </div>
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr style="background: rgba(255,255,255,0.05); border-bottom: 2px solid #4cc9f0;">
+                            <th style="padding: 12px; text-align: left;">Vendor Name</th>
+                            <th style="padding: 12px; text-align: left;">Contact Person</th>
+                            <th style="padding: 12px; text-align: left;">Phone</th>
+                            <th style="padding: 12px; text-align: left;">Email</th>
+                            <th style="padding: 12px; text-align: center;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="vendorTableBody">
+                        <tr><td colspan="5" style="padding: 20px; text-align: center; color: #999;">No vendors added</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add/Edit Vendor Modal -->
+    <div class="modal-overlay hidden" id="addVendorModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="vendorModalTitle">Add New Vendor</h2>
+                <button class="modal-close" id="closeAddVendorModal">&times;</button>
+            </div>
+            <form id="vendorForm">
+                <div class="form-group">
+                    <label for="vendorName">Vendor/Company Name *</label>
+                    <input type="text" id="vendorName" required placeholder="Enter vendor name">
+                </div>
+                <div class="form-group">
+                    <label for="vendorContactPerson">Contact Person *</label>
+                    <input type="text" id="vendorContactPerson" required placeholder="Contact person name">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label for="vendorPhone">Phone *</label>
+                        <input type="tel" id="vendorPhone" required placeholder="Phone number">
+                    </div>
+                    <div class="form-group">
+                        <label for="vendorEmail">Email</label>
+                        <input type="email" id="vendorEmail" placeholder="Email address">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="vendorAddress">Address</label>
+                    <textarea id="vendorAddress" rows="2" placeholder="Complete address"></textarea>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label for="vendorGSTIN">GSTIN</label>
+                        <input type="text" id="vendorGSTIN" placeholder="GST Number">
+                    </div>
+                    <div class="form-group">
+                        <label for="vendorPaymentTerms">Payment Terms (Days)</label>
+                        <input type="number" id="vendorPaymentTerms" placeholder="e.g., 30" min="0" value="30">
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-danger" id="cancelVendorBtn">Cancel</button>
+                    <button type="submit" class="btn btn-success">Save Vendor</button>
+                </div>
+                <input type="hidden" id="editVendorId">
+            </form>
+        </div>
+    </div>
+
+    <!-- Purchase Orders Modal -->
+    <div class="modal-overlay hidden" id="purchaseOrderModal">
+        <div class="modal" style="max-width: 1000px; max-height: 90vh; overflow-y: auto;">
+            <div class="modal-header">
+                <h2><i class="fas fa-file-invoice"></i> Purchase Orders</h2>
+                <button class="modal-close" id="closePurchaseOrderModal">&times;</button>
+            </div>
+            <div style="padding: 20px;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+                    <h3 style="color: #4cc9f0;">Purchase Order List</h3>
+                    <button class="btn btn-success btn-sm" id="createPurchaseOrderBtn">
+                        <i class="fas fa-plus"></i> Create PO
+                    </button>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr style="background: rgba(255,255,255,0.05); border-bottom: 2px solid #4cc9f0;">
+                                <th style="padding: 12px; text-align: left;">PO Number</th>
+                                <th style="padding: 12px; text-align: left;">Date</th>
+                                <th style="padding: 12px; text-align: left;">Vendor</th>
+                                <th style="padding: 12px; text-align: right;">Amount</th>
+                                <th style="padding: 12px; text-align: center;">Status</th>
+                                <th style="padding: 12px; text-align: center;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="purchaseOrderTableBody">
+                            <tr><td colspan="6" style="padding: 20px; text-align: center; color: #999;">No purchase orders</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Purchase Order Modal -->
+    <div class="modal-overlay hidden" id="createPurchaseOrderModal">
+        <div class="modal" style="max-width: 900px; max-height: 90vh; overflow-y: auto;">
+            <div class="modal-header">
+                <h2 id="poModalTitle">Create Purchase Order</h2>
+                <button class="modal-close" id="closeCreatePOModal">&times;</button>
+            </div>
+            <form id="purchaseOrderForm">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label for="poVendor">Vendor *</label>
+                        <select id="poVendor" required>
+                            <option value="">Select Vendor</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="poDate">PO Date *</label>
+                        <input type="date" id="poDate" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="poExpectedDate">Expected Delivery Date</label>
+                    <input type="date" id="poExpectedDate">
+                </div>
+                
+                <h3 style="color: #4cc9f0; margin: 20px 0 10px;">Items</h3>
+                <div id="poItemsContainer" style="max-height: 300px; overflow-y: auto; margin-bottom: 15px;">
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead style="position: sticky; top: 0; background: rgba(26, 26, 46, 0.95);">
+                            <tr style="background: rgba(255,255,255,0.05);">
+                                <th style="padding: 10px; text-align: left;">Product</th>
+                                <th style="padding: 10px; text-align: center;">Quantity</th>
+                                <th style="padding: 10px; text-align: right;">Unit Price</th>
+                                <th style="padding: 10px; text-align: right;">Total</th>
+                                <th style="padding: 10px; text-align: center;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="poItemsTableBody"></tbody>
+                    </table>
+                </div>
+                
+                <button type="button" class="btn btn-sm btn-info" id="addPOItemBtn">
+                    <i class="fas fa-plus"></i> Add Item
+                </button>
+                
+                <div style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px; margin-top: 20px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                        <span>Subtotal:</span>
+                        <span id="poSubtotal">₹0.00</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                        <span>Tax (GST):</span>
+                        <span id="poTax">₹0.00</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 1.2rem; font-weight: bold; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 10px;">
+                        <span>Total:</span>
+                        <span id="poTotal">₹0.00</span>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="poNotes">Notes</label>
+                    <textarea id="poNotes" rows="2" placeholder="Additional notes"></textarea>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="button" class="btn btn-danger" id="cancelPOBtn">Cancel</button>
+                    <button type="submit" class="btn btn-success">Create Purchase Order</button>
+                </div>
+                <input type="hidden" id="editPOId">
+            </form>
+        </div>
+    </div>
+
+    <!-- Stock Transfer Modal -->
+    <div class="modal-overlay hidden" id="stockTransferModal">
+        <div class="modal" style="max-width: 700px;">
+            <div class="modal-header">
+                <h2><i class=\"fas fa-exchange-alt\"></i> Stock Transfer</h2>
+                <button class="modal-close" id="closeStockTransferModal">&times;</button>
+            </div>
+            <form id="stockTransferForm">
+                <div class="form-group">
+                    <label for="transferProduct">Select Product *</label>
+                    <select id="transferProduct" required>
+                        <option value="">Choose product</option>
+                    </select>
+                </div>
+                <div id="currentStockInfo" style="background: rgba(76, 201, 240, 0.1); padding: 12px; border-radius: 6px; margin-bottom: 15px; display: none;">
+                    <strong>Current Stock:</strong> <span id="currentStockQty">0</span> units at <span id="currentStockLocation">-</span>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label for="transferFrom">From Location *</label>
+                        <select id="transferFrom" required>
+                            <option value=\"Main Store\">Main Store</option>
+                            <option value=\"Warehouse\">Warehouse</option>
+                            <option value=\"Store A\">Store A</option>
+                            <option value=\"Store B\">Store B</option>
+                            <option value=\"Godown\">Godown</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="transferTo">To Location *</label>
+                        <select id="transferTo" required>
+                            <option value=\"Main Store\">Main Store</option>
+                            <option value=\"Warehouse\">Warehouse</option>
+                            <option value=\"Store A\">Store A</option>
+                            <option value=\"Store B\">Store B</option>
+                            <option value=\"Godown\">Godown</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="transferQuantity">Quantity *</label>
+                    <input type="number" id="transferQuantity" required min="1" placeholder="Enter quantity">
+                </div>
+                <div class="form-group">
+                    <label for="transferReason">Reason *</label>
+                    <textarea id="transferReason" rows="2" required placeholder="Reason for transfer"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="transferDate">Transfer Date *</label>
+                    <input type="date" id="transferDate" required>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-danger" id="cancelTransferBtn">Cancel</button>
+                    <button type="submit" class="btn btn-success">Process Transfer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Stock Adjustment Modal -->
+    <div class="modal-overlay hidden" id="stockAdjustmentModal">
+        <div class="modal" style="max-width: 700px;">
+            <div class="modal-header">
+                <h2><i class="fas fa-edit"></i> Stock Adjustment</h2>
+                <button class="modal-close" id="closeStockAdjustmentModal">&times;</button>
+            </div>
+            <form id="stockAdjustmentForm">
+                <div class="form-group">
+                    <label for="adjustmentProduct">Select Product *</label>
+                    <select id="adjustmentProduct" required>
+                        <option value="">Choose product</option>
+                    </select>
+                </div>
+                <div id="adjustmentCurrentStock" style="background: rgba(76, 201, 240, 0.1); padding: 12px; border-radius: 6px; margin-bottom: 15px; display: none;">
+                    <strong>Current Stock:</strong> <span id="adjustmentCurrentQty">0</span> units
+                </div>
+                <div class="form-group">
+                    <label for="adjustmentType">Adjustment Type *</label>
+                    <select id="adjustmentType" required>
+                        <option value="add">Add Stock (+)</option>
+                        <option value="remove">Remove Stock (-)</option>
+                        <option value="set">Set Exact Stock</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="adjustmentQuantity">Quantity *</label>
+                    <input type="number" id="adjustmentQuantity" required min="0" placeholder="Enter quantity">
+                </div>
+                <div class="form-group">
+                    <label for="adjustmentReason">Reason *</label>
+                    <select id="adjustmentReason" required>
+                        <option value="">Select reason</option>
+                        <option value="Damaged">Damaged</option>
+                        <option value="Expired">Expired</option>
+                        <option value="Lost">Lost</option>
+                        <option value="Found">Found/Excess</option>
+                        <option value="Return">Return from Customer</option>
+                        <option value="Inventory Count">Physical Inventory Count</option>
+                        <option value="Quality Issue">Quality Issue</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="adjustmentNotes">Additional Notes</label>
+                    <textarea id="adjustmentNotes" rows="2" placeholder="Detailed reason/notes"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="adjustmentDate">Adjustment Date *</label>
+                    <input type="date" id="adjustmentDate" required>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-danger" id="cancelAdjustmentBtn">Cancel</button>
+                    <button type="submit" class="btn btn-success">Process Adjustment</button>
                 </div>
             </form>
         </div>
@@ -1498,6 +1854,14 @@
         let currentDiscount = 0;
         let currentDiscountType = 'percentage'; // 'percentage' or 'value'
         
+        // Stock Management State
+        let vendors = [];
+        let purchaseOrders = [];
+        let stockTransfers = [];
+        let stockAdjustments = [];
+        let poItemCounter = 0;
+        let currentFilterType = 'all';
+        
         // Predefined credentials
         const adminEmail = "admin@retailpro.com";
         const adminPassword = "Admin@123";
@@ -1630,6 +1994,71 @@
                 }, (error) => {
                     console.error('❌ Error loading held carts from Firebase:', error.code, error.message);
                     heldCarts = [];
+                });
+
+                // Vendors listener
+                let vendorsListener = database.ref('vendors').on('value', (snapshot) => {
+                    try {
+                        vendors = snapshot.val() || [];
+                        console.log('✓ Vendors loaded:', vendors.length, 'vendors');
+                        if (typeof loadVendorList === 'function') {
+                            loadVendorList();
+                        }
+                        if (typeof updateVendorDropdowns === 'function') {
+                            updateVendorDropdowns();
+                        }
+                    } catch (error) {
+                        console.error('❌ Error processing vendors:', error);
+                        vendors = [];
+                    }
+                }, (error) => {
+                    console.error('❌ Error loading vendors from Firebase:', error.code, error.message);
+                    vendors = [];
+                });
+
+                // Purchase Orders listener
+                let purchaseOrdersListener = database.ref('purchaseOrders').on('value', (snapshot) => {
+                    try {
+                        purchaseOrders = snapshot.val() || [];
+                        console.log('✓ Purchase orders loaded:', purchaseOrders.length, 'orders');
+                        if (typeof loadPurchaseOrderList === 'function') {
+                            loadPurchaseOrderList();
+                        }
+                    } catch (error) {
+                        console.error('❌ Error processing purchase orders:', error);
+                        purchaseOrders = [];
+                    }
+                }, (error) => {
+                    console.error('❌ Error loading purchase orders from Firebase:', error.code, error.message);
+                    purchaseOrders = [];
+                });
+
+                // Stock Transfers listener
+                let stockTransfersListener = database.ref('stockTransfers').on('value', (snapshot) => {
+                    try {
+                        stockTransfers = snapshot.val() || [];
+                        console.log('✓ Stock transfers loaded:', stockTransfers.length, 'transfers');
+                    } catch (error) {
+                        console.error('❌ Error processing stock transfers:', error);
+                        stockTransfers = [];
+                    }
+                }, (error) => {
+                    console.error('❌ Error loading stock transfers from Firebase:', error.code, error.message);
+                    stockTransfers = [];
+                });
+
+                // Stock Adjustments listener
+                let stockAdjustmentsListener = database.ref('stockAdjustments').on('value', (snapshot) => {
+                    try {
+                        stockAdjustments = snapshot.val() || [];
+                        console.log('✓ Stock adjustments loaded:', stockAdjustments.length, 'adjustments');
+                    } catch (error) {
+                        console.error('❌ Error processing stock adjustments:', error);
+                        stockAdjustments = [];
+                    }
+                }, (error) => {
+                    console.error('❌ Error loading stock adjustments from Firebase:', error.code, error.message);
+                    stockAdjustments = [];
                 });
                 
                 // Load cart from localStorage
@@ -1795,6 +2224,71 @@
             if (testFirebaseBtn) {
                 testFirebaseBtn.addEventListener('click', testFirebaseConnection);
             }
+
+            // Stock Management Events
+            const manageVendorsBtn = document.getElementById('manageVendorsBtn');
+            const purchaseOrdersBtn = document.getElementById('purchaseOrdersBtn');
+            const stockTransferBtn = document.getElementById('stockTransferBtn');
+            const stockAdjustmentBtn = document.getElementById('stockAdjustmentBtn');
+            const filterReorderBtn = document.getElementById('filterReorderBtn');
+            const resetFilterBtn = document.getElementById('resetFilterBtn');
+
+            if (manageVendorsBtn) manageVendorsBtn.addEventListener('click', openVendorModal);
+            if (purchaseOrdersBtn) purchaseOrdersBtn.addEventListener('click', openPurchaseOrderModal);
+            if (stockTransferBtn) stockTransferBtn.addEventListener('click', openStockTransferModal);
+            if (stockAdjustmentBtn) stockAdjustmentBtn.addEventListener('click', openStockAdjustmentModal);
+            if (filterReorderBtn) filterReorderBtn.addEventListener('click', () => filterInventory('reorder'));
+            if (resetFilterBtn) resetFilterBtn.addEventListener('click', () => filterInventory('all'));
+
+            // Vendor Modal Events
+            const closeVendorModal = document.getElementById('closeVendorModal');
+            const addVendorBtn = document.getElementById('addVendorBtn');
+            const closeAddVendorModal = document.getElementById('closeAddVendorModal');
+            const cancelVendorBtn = document.getElementById('cancelVendorBtn');
+            const vendorForm = document.getElementById('vendorForm');
+
+            if (closeVendorModal) closeVendorModal.addEventListener('click', () => document.getElementById('vendorModal').classList.add('hidden'));
+            if (addVendorBtn) addVendorBtn.addEventListener('click', openAddVendorModal);
+            if (closeAddVendorModal) closeAddVendorModal.addEventListener('click', closeAddVendorModalFn);
+            if (cancelVendorBtn) cancelVendorBtn.addEventListener('click', closeAddVendorModalFn);
+            if (vendorForm) vendorForm.addEventListener('submit', saveVendor);
+
+            // Purchase Order Modal Events
+            const closePurchaseOrderModal = document.getElementById('closePurchaseOrderModal');
+            const createPurchaseOrderBtn = document.getElementById('createPurchaseOrderBtn');
+            const closeCreatePOModal = document.getElementById('closeCreatePOModal');
+            const cancelPOBtn = document.getElementById('cancelPOBtn');
+            const purchaseOrderForm = document.getElementById('purchaseOrderForm');
+            const addPOItemBtn = document.getElementById('addPOItemBtn');
+
+            if (closePurchaseOrderModal) closePurchaseOrderModal.addEventListener('click', () => document.getElementById('purchaseOrderModal').classList.add('hidden'));
+            if (createPurchaseOrderBtn) createPurchaseOrderBtn.addEventListener('click', openCreatePurchaseOrderModal);
+            if (closeCreatePOModal) closeCreatePOModal.addEventListener('click', closeCreatePOModalFn);
+            if (cancelPOBtn) cancelPOBtn.addEventListener('click', closeCreatePOModalFn);
+            if (purchaseOrderForm) purchaseOrderForm.addEventListener('submit', savePurchaseOrder);
+            if (addPOItemBtn) addPOItemBtn.addEventListener('click', addPOItemRow);
+
+            // Stock Transfer Modal Events
+            const closeStockTransferModal = document.getElementById('closeStockTransferModal');
+            const cancelTransferBtn = document.getElementById('cancelTransferBtn');
+            const stockTransferForm = document.getElementById('stockTransferForm');
+            const transferProduct = document.getElementById('transferProduct');
+
+            if (closeStockTransferModal) closeStockTransferModal.addEventListener('click', closeStockTransferModalFn);
+            if (cancelTransferBtn) cancelTransferBtn.addEventListener('click', closeStockTransferModalFn);
+            if (stockTransferForm) stockTransferForm.addEventListener('submit', saveStockTransfer);
+            if (transferProduct) transferProduct.addEventListener('change', updateTransferProductInfo);
+
+            // Stock Adjustment Modal Events
+            const closeStockAdjustmentModal = document.getElementById('closeStockAdjustmentModal');
+            const cancelAdjustmentBtn = document.getElementById('cancelAdjustmentBtn');
+            const stockAdjustmentForm = document.getElementById('stockAdjustmentForm');
+            const adjustmentProduct = document.getElementById('adjustmentProduct');
+
+            if (closeStockAdjustmentModal) closeStockAdjustmentModal.addEventListener('click', closeStockAdjustmentModalFn);
+            if (cancelAdjustmentBtn) cancelAdjustmentBtn.addEventListener('click', closeStockAdjustmentModalFn);
+            if (stockAdjustmentForm) stockAdjustmentForm.addEventListener('submit', saveStockAdjustment);
+            if (adjustmentProduct) adjustmentProduct.addEventListener('change', updateAdjustmentProductInfo);
             
             // Settings modal events
             if (saveSettingsBtn) saveSettingsBtn.addEventListener('click', saveSettings);
@@ -2556,14 +3050,31 @@
             inventoryTable.innerHTML = '';
             
             if (products.length === 0) {
-                inventoryTable.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 40px; color: #aaa;">No products in inventory. Add your first product!</td></tr>';
+                inventoryTable.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 40px; color: #aaa;">No products in inventory. Add your first product!</td></tr>';
+                return;
+            }
+
+            // Filter products based on currentFilterType
+            let filteredProducts = products;
+            if (currentFilterType === 'low') {
+                filteredProducts = products.filter(p => p.stock > 0 && p.stock < 5);
+            } else if (currentFilterType === 'out') {
+                filteredProducts = products.filter(p => p.stock === 0);
+            } else if (currentFilterType === 'reorder') {
+                filteredProducts = products.filter(p => p.stock <= (p.reorderLevel || 5));
+            }
+
+            if (filteredProducts.length === 0) {
+                inventoryTable.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 40px; color: #aaa;">No products match the current filter</td></tr>';
                 return;
             }
             
-            products.forEach(product => {
+            filteredProducts.forEach(product => {
                 const row = document.createElement('tr');
-                const stockClass = product.stock === 0 ? 'out-of-stock' : (product.stock < 5 ? 'low-stock' : '');
+                const reorderLevel = product.reorderLevel || 5;
+                const stockClass = product.stock === 0 ? 'out-of-stock' : (product.stock <= reorderLevel ? 'low-stock' : '');
                 const profit = product.costPrice ? ((product.price - product.costPrice) / product.costPrice * 100).toFixed(1) : '-';
+                const vendor = vendors.find(v => v.id === product.vendorId);
                 
                 row.innerHTML = `
                     <td>${product.id}</td>
@@ -2574,6 +3085,9 @@
                     <td>₹${product.costPrice ? product.costPrice.toFixed(2) : '-'}</td>
                     <td>₹${product.price.toFixed(2)}</td>
                     <td class="${stockClass}">${product.stock}</td>
+                    <td class="${stockClass}">${reorderLevel}</td>
+                    <td>${product.location || 'Main Store'}</td>
+                    <td>${vendor ? vendor.name : '-'}</td>
                     <td>
                         ${product.barcode ? `<button class="btn btn-sm" style="padding:2px 5px; margin-right:3px;" onclick="copyBarcode('${product.barcode}')" title="Copy barcode"><i class="fas fa-copy"></i></button>` : ''}
                         ${currentRole === 'admin' ? `
@@ -2593,31 +3107,9 @@
                 
                 inventoryTable.appendChild(row);
             });
-        }
-        
-        // Filter inventory
-        function filterInventory(type) {
-            const rows = inventoryTable.querySelectorAll('tr');
-            rows.forEach(row => {
-                const stockCell = row.querySelector('td:nth-child(8)');
-                if (stockCell) {
-                    const stock = parseInt(stockCell.textContent);
-                    if (type === 'low' && stock > 0 && stock < 5) {
-                        row.style.display = '';
-                    } else if (type === 'out' && stock === 0) {
-                        row.style.display = '';
-                    } else if (type === 'all') {
-                        row.style.display = '';
-                    } else if (type === 'low' || type === 'out') {
-                        row.style.display = 'none';
-                    }
-                }
-            });
-            
-            // Reset filters after 5 seconds
-            setTimeout(() => {
-                rows.forEach(row => row.style.display = '');
-            }, 5000);
+
+            // Check and display reorder alerts
+            checkReorderAlerts();
         }
         
         // Open add product modal
@@ -2626,6 +3118,9 @@
             modalTitle.textContent = 'Add New Product';
             productForm.reset();
             editProductId.value = '';
+            document.getElementById('productReorderLevel').value = 5;
+            document.getElementById('productLocation').value = 'Main Store';
+            updateVendorDropdowns();
             productModal.classList.remove('hidden');
         }
         
@@ -2645,8 +3140,12 @@
             productStock.value = product.stock;
             productDescription.value = product.description || '';
             productBarcode.value = product.barcode || '';
+            document.getElementById('productReorderLevel').value = product.reorderLevel || 5;
+            document.getElementById('productLocation').value = product.location || 'Main Store';
+            document.getElementById('productVendor').value = product.vendorId || '';
             editProductId.value = product.id;
             
+            updateVendorDropdowns();
             productModal.classList.remove('hidden');
         }
         
@@ -2668,6 +3167,9 @@
             const stock = parseInt(productStock.value);
             const description = productDescription.value.trim();
             const barcode = productBarcode ? productBarcode.value.trim() : '';
+            const reorderLevel = parseInt(document.getElementById('productReorderLevel').value) || 5;
+            const location = document.getElementById('productLocation').value || 'Main Store';
+            const vendorId = document.getElementById('productVendor').value || '';
 
             // Validate required fields
             if (!name || !category || !price || !stock || isNaN(price) || isNaN(stock)) {
@@ -2709,7 +3211,10 @@
                         price,
                         stock,
                         description,
-                        barcode
+                        barcode,
+                        reorderLevel,
+                        location,
+                        vendorId
                     };
                     
                     showToast('Product updated successfully', "success");
@@ -2727,7 +3232,10 @@
                     price,
                     stock,
                     description,
-                    barcode
+                    barcode,
+                    reorderLevel,
+                    location,
+                    vendorId
                 });
                 
                 showToast('Product added successfully', "success");
@@ -3771,6 +4279,729 @@
             showToast('All data cleared successfully', "success");
         }
         
+        
+        // ==================== STOCK MANAGEMENT FUNCTIONS ====================
+        
+        // Vendor Management Functions
+        function openVendorModal() {
+            document.getElementById('vendorModal').classList.remove('hidden');
+            loadVendorList();
+        }
+
+        function loadVendorList() {
+            const tbody = document.getElementById('vendorTableBody');
+            if (!tbody) return;
+
+            if (vendors.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="padding: 20px; text-align: center; color: #999;">No vendors added</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = vendors.map(vendor => `
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+                    <td style="padding: 12px;">${vendor.name}</td>
+                    <td style="padding: 12px;">${vendor.contactPerson}</td>
+                    <td style="padding: 12px;">${vendor.phone}</td>
+                    <td style="padding: 12px;">${vendor.email || '-'}</td>
+                    <td style="padding: 12px; text-align: center;">
+                        <button onclick="editVendor('${vendor.id}')" class="btn btn-sm btn-info" style="margin-right: 5px;">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button onclick="deleteVendor('${vendor.id}')" class="btn btn-sm btn-danger">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openAddVendorModal() {
+            document.getElementById('addVendorModal').classList.remove('hidden');
+            document.getElementById('vendorModalTitle').textContent = 'Add New Vendor';
+            document.getElementById('vendorForm').reset();
+            document.getElementById('editVendorId').value = '';
+        }
+
+        function closeAddVendorModalFn() {
+            document.getElementById('addVendorModal').classList.add('hidden');
+            document.getElementById('vendorForm').reset();
+        }
+
+        function saveVendor(e) {
+            e.preventDefault();
+            
+            const vendorData = {
+                name: document.getElementById('vendorName').value.trim(),
+                contactPerson: document.getElementById('vendorContactPerson').value.trim(),
+                phone: document.getElementById('vendorPhone').value.trim(),
+                email: document.getElementById('vendorEmail').value.trim(),
+                address: document.getElementById('vendorAddress').value.trim(),
+                gstin: document.getElementById('vendorGSTIN').value.trim(),
+                paymentTerms: parseInt(document.getElementById('vendorPaymentTerms').value) || 30,
+                createdAt: new Date().toISOString()
+            };
+
+            const editId = document.getElementById('editVendorId').value;
+
+            if (editId) {
+                // Update existing vendor
+                const index = vendors.findIndex(v => v.id === editId);
+                if (index !== -1) {
+                    vendors[index] = { ...vendors[index], ...vendorData };
+                    database.ref('vendors').set(vendors)
+                        .then(() => {
+                            showToast('Vendor updated successfully', 'success');
+                            closeAddVendorModalFn();
+                            loadVendorList();
+                            updateVendorDropdowns();
+                        })
+                        .catch(err => showToast('Error updating vendor: ' + err.message, 'error'));
+                }
+            } else {
+                // Add new vendor
+                vendorData.id = 'VEN' + Date.now();
+                vendors.push(vendorData);
+                
+                database.ref('vendors').set(vendors)
+                    .then(() => {
+                        showToast('Vendor added successfully', 'success');
+                        closeAddVendorModalFn();
+                        loadVendorList();
+                        updateVendorDropdowns();
+                    })
+                    .catch(err => showToast('Error adding vendor: ' + err.message, 'error'));
+            }
+        }
+
+        function editVendor(id) {
+            const vendor = vendors.find(v => v.id === id);
+            if (!vendor) return;
+
+            document.getElementById('vendorModalTitle').textContent = 'Edit Vendor';
+            document.getElementById('vendorName').value = vendor.name;
+            document.getElementById('vendorContactPerson').value = vendor.contactPerson;
+            document.getElementById('vendorPhone').value = vendor.phone;
+            document.getElementById('vendorEmail').value = vendor.email || '';
+            document.getElementById('vendorAddress').value = vendor.address || '';
+            document.getElementById('vendorGSTIN').value = vendor.gstin || '';
+            document.getElementById('vendorPaymentTerms').value = vendor.paymentTerms || 30;
+            document.getElementById('editVendorId').value = id;
+            
+            document.getElementById('addVendorModal').classList.remove('hidden');
+        }
+
+        function deleteVendor(id) {
+            if (!confirm('Are you sure you want to delete this vendor?')) return;
+
+            vendors = vendors.filter(v => v.id !== id);
+            database.ref('vendors').set(vendors)
+                .then(() => {
+                    showToast('Vendor deleted successfully', 'success');
+                    loadVendorList();
+                    updateVendorDropdowns();
+                })
+                .catch(err => showToast('Error deleting vendor: ' + err.message, 'error'));
+        }
+
+        function updateVendorDropdowns() {
+            const productVendorSelect = document.getElementById('productVendor');
+            const poVendorSelect = document.getElementById('poVendor');
+
+            if (productVendorSelect) {
+                productVendorSelect.innerHTML = '<option value="">Select Vendor</option>' + 
+                    vendors.map(v => `<option value="${v.id}">${v.name}</option>`).join('');
+            }
+
+            if (poVendorSelect) {
+                poVendorSelect.innerHTML = '<option value="">Select Vendor</option>' + 
+                    vendors.map(v => `<option value="${v.id}">${v.name}</option>`).join('');
+            }
+        }
+
+        // Purchase Order Functions
+        function openPurchaseOrderModal() {
+            document.getElementById('purchaseOrderModal').classList.remove('hidden');
+            loadPurchaseOrderList();
+        }
+
+        function loadPurchaseOrderList() {
+            const tbody = document.getElementById('purchaseOrderTableBody');
+            if (!tbody) return;
+
+            if (purchaseOrders.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="padding: 20px; text-align: center; color: #999;">No purchase orders</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = purchaseOrders.map(po => {
+                const vendor = vendors.find(v => v.id === po.vendorId);
+                const statusColor = po.status === 'Completed' ? '#51cf66' : po.status === 'Pending' ? '#f8961e' : '#4cc9f0';
+                return `
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+                        <td style="padding: 12px;">${po.poNumber}</td>
+                        <td style="padding: 12px;">${new Date(po.date).toLocaleDateString()}</td>
+                        <td style="padding: 12px;">${vendor ? vendor.name : 'Unknown'}</td>
+                        <td style="padding: 12px; text-align: right;">₹${po.total.toFixed(2)}</td>
+                        <td style="padding: 12px; text-align: center;">
+                            <span style="background: ${statusColor}; color: white; padding: 4px 12px; border-radius: 12px; font-size: 0.85rem;">
+                                ${po.status}
+                            </span>
+                        </td>
+                        <td style="padding: 12px; text-align: center;">
+                            <button onclick="viewPurchaseOrder('${po.id}')" class="btn btn-sm btn-info" style="margin-right: 5px;">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            ${po.status === 'Pending' ? `
+                                <button onclick="receivePurchaseOrder('${po.id}')" class="btn btn-sm btn-success" style="margin-right: 5px;">
+                                    <i class="fas fa-check"></i> Receive
+                                </button>
+                            ` : ''}
+                            <button onclick="deletePurchaseOrder('${po.id}')" class="btn btn-sm btn-danger">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openCreatePurchaseOrderModal() {
+            document.getElementById('createPurchaseOrderModal').classList.remove('hidden');
+            document.getElementById('poModalTitle').textContent = 'Create Purchase Order';
+            document.getElementById('purchaseOrderForm').reset();
+            document.getElementById('editPOId').value = '';
+            document.getElementById('poDate').valueAsDate = new Date();
+            document.getElementById('poItemsTableBody').innerHTML = '';
+            poItemCounter = 0;
+            updatePOTotal();
+            updateVendorDropdowns();
+        }
+
+        function closeCreatePOModalFn() {
+            document.getElementById('createPurchaseOrderModal').classList.add('hidden');
+            document.getElementById('purchaseOrderForm').reset();
+        }
+
+        function addPOItemRow() {
+            poItemCounter++;
+            const tbody = document.getElementById('poItemsTableBody');
+            const row = document.createElement('tr');
+            row.id = `poItem_${poItemCounter}`;
+            row.innerHTML = `
+                <td style="padding: 8px;">
+                    <select class="po-item-product" data-id="${poItemCounter}" style="width: 100%; padding: 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1); color: white;">
+                        <option value="">Select Product</option>
+                        ${products.map(p => `<option value="${p.id}" data-price="${p.costPrice || p.price}">${p.name}</option>`).join('')}
+                    </select>
+                </td>
+                <td style="padding: 8px;">
+                    <input type="number" class="po-item-qty" data-id="${poItemCounter}" min="1" value="1" style="width: 80px; padding: 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1); color: white; text-align: center;">
+                </td>
+                <td style="padding: 8px; text-align: right;">
+                    <input type="number" class="po-item-price" data-id="${poItemCounter}" min="0" step="0.01" value="0" style="width: 100px; padding: 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1); color: white; text-align: right;">
+                </td>
+                <td style="padding: 8px; text-align: right;">
+                    <span class="po-item-total" data-id="${poItemCounter}">₹0.00</span>
+                </td>
+                <td style="padding: 8px; text-align: center;">
+                    <button type="button" onclick="removePOItem(${poItemCounter})" class="btn btn-sm btn-danger">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(row);
+
+            // Add event listeners
+            row.querySelector('.po-item-product').addEventListener('change', function() {
+                const option = this.options[this.selectedIndex];
+                const price = option.getAttribute('data-price') || 0;
+                row.querySelector('.po-item-price').value = price;
+                updatePOItemTotal(poItemCounter);
+            });
+
+            row.querySelector('.po-item-qty').addEventListener('input', () => updatePOItemTotal(poItemCounter));
+            row.querySelector('.po-item-price').addEventListener('input', () => updatePOItemTotal(poItemCounter));
+        }
+
+        function removePOItem(id) {
+            const row = document.getElementById(`poItem_${id}`);
+            if (row) row.remove();
+            updatePOTotal();
+        }
+
+        function updatePOItemTotal(id) {
+            const row = document.getElementById(`poItem_${id}`);
+            if (!row) return;
+
+            const qty = parseFloat(row.querySelector('.po-item-qty').value) || 0;
+            const price = parseFloat(row.querySelector('.po-item-price').value) || 0;
+            const total = qty * price;
+
+            row.querySelector('.po-item-total').textContent = `₹${total.toFixed(2)}`;
+            updatePOTotal();
+        }
+
+        function updatePOTotal() {
+            let subtotal = 0;
+            document.querySelectorAll('.po-item-total').forEach(el => {
+                const value = parseFloat(el.textContent.replace('₹', '')) || 0;
+                subtotal += value;
+            });
+
+            const tax = subtotal * 0.18; // 18% GST
+            const total = subtotal + tax;
+
+            document.getElementById('poSubtotal').textContent = `₹${subtotal.toFixed(2)}`;
+            document.getElementById('poTax').textContent = `₹${tax.toFixed(2)}`;
+            document.getElementById('poTotal').textContent = `₹${total.toFixed(2)}`;
+        }
+
+        function savePurchaseOrder(e) {
+            e.preventDefault();
+
+            const items = [];
+            document.querySelectorAll('#poItemsTableBody tr').forEach(row => {
+                const productSelect = row.querySelector('.po-item-product');
+                const productId = productSelect.value;
+                const productName = productSelect.options[productSelect.selectedIndex].text;
+                const qty = parseFloat(row.querySelector('.po-item-qty').value) || 0;
+                const price = parseFloat(row.querySelector('.po-item-price').value) || 0;
+
+                if (productId && qty > 0) {
+                    items.push({ productId, productName, quantity: qty, unitPrice: price, total: qty * price });
+                }
+            });
+
+            if (items.length === 0) {
+                showToast('Please add at least one item', 'error');
+                return;
+            }
+
+            const subtotal = items.reduce((sum, item) => sum + item.total, 0);
+            const tax = subtotal * 0.18;
+            const total = subtotal + tax;
+
+            const poData = {
+                poNumber: 'PO' + Date.now(),
+                vendorId: document.getElementById('poVendor').value,
+                date: document.getElementById('poDate').value,
+                expectedDate: document.getElementById('poExpectedDate').value || null,
+                items: items,
+                subtotal: subtotal,
+                tax: tax,
+                total: total,
+                notes: document.getElementById('poNotes').value.trim(),
+                status: 'Pending',
+                createdAt: new Date().toISOString(),
+                createdBy: currentUser
+            };
+
+            if (!poData.vendorId) {
+                showToast('Please select a vendor', 'error');
+                return;
+            }
+
+            poData.id = 'PO' + Date.now();
+            purchaseOrders.push(poData);
+
+            database.ref('purchaseOrders').set(purchaseOrders)
+                .then(() => {
+                    showToast('Purchase order created successfully', 'success');
+                    closeCreatePOModalFn();
+                    loadPurchaseOrderList();
+                })
+                .catch(err => showToast('Error creating purchase order: ' + err.message, 'error'));
+        }
+
+        function viewPurchaseOrder(id) {
+            const po = purchaseOrders.find(p => p.id === id);
+            if (!po) return;
+
+            const vendor = vendors.find(v => v.id === po.vendorId);
+            let content = `
+                <div style="padding: 20px; max-width: 800px; background: rgba(255,255,255,0.05); border-radius: 10px; margin: 20px auto;">
+                    <h2 style="color: #4cc9f0; margin-bottom: 20px;">Purchase Order: ${po.poNumber}</h2>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                        <div><strong>Vendor:</strong> ${vendor ? vendor.name : 'Unknown'}</div>
+                        <div><strong>Status:</strong> ${po.status}</div>
+                        <div><strong>PO Date:</strong> ${new Date(po.date).toLocaleDateString()}</div>
+                        <div><strong>Expected Date:</strong> ${po.expectedDate ? new Date(po.expectedDate).toLocaleDateString() : 'N/A'}</div>
+                    </div>
+                    <h3 style="color: #4cc9f0; margin: 20px 0 10px;">Items</h3>
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr style="background: rgba(255,255,255,0.05); border-bottom: 2px solid #4cc9f0;">
+                                <th style="padding: 10px; text-align: left;">Product</th>
+                                <th style="padding: 10px; text-align: center;">Qty</th>
+                                <th style="padding: 10px; text-align: right;">Unit Price</th>
+                                <th style="padding: 10px; text-align: right;">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${po.items.map(item => `
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+                                    <td style="padding: 10px;">${item.productName}</td>
+                                    <td style="padding: 10px; text-align: center;">${item.quantity}</td>
+                                    <td style="padding: 10px; text-align: right;">₹${item.unitPrice.toFixed(2)}</td>
+                                    <td style="padding: 10px; text-align: right;">₹${item.total.toFixed(2)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                    <div style="margin-top: 20px; text-align: right;">
+                        <div><strong>Subtotal:</strong> ₹${po.subtotal.toFixed(2)}</div>
+                        <div><strong>Tax (GST):</strong> ₹${po.tax.toFixed(2)}</div>
+                        <div style="font-size: 1.2rem; margin-top: 10px;"><strong>Total:</strong> ₹${po.total.toFixed(2)}</div>
+                    </div>
+                    ${po.notes ? `<div style="margin-top: 20px;"><strong>Notes:</strong> ${po.notes}</div>` : ''}
+                </div>
+            `;
+
+            const modal = document.createElement('div');
+            modal.className = 'modal-overlay';
+            modal.innerHTML = `
+                <div class="modal" style="max-width: 900px; max-height: 90vh; overflow-y: auto;">
+                    <div class="modal-header">
+                        <h2>Purchase Order Details</h2>
+                        <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">&times;</button>
+                    </div>
+                    ${content}
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        function receivePurchaseOrder(id) {
+            if (!confirm('Mark this purchase order as received and update stock?')) return;
+
+            const po = purchaseOrders.find(p => p.id === id);
+            if (!po) return;
+
+            // Update stock for each item
+            po.items.forEach(item => {
+                const productIndex = products.findIndex(p => p.id === item.productId);
+                if (productIndex !== -1) {
+                    products[productIndex].stock = (products[productIndex].stock || 0) + item.quantity;
+                }
+            });
+
+            // Update PO status
+            const poIndex = purchaseOrders.findIndex(p => p.id === id);
+            purchaseOrders[poIndex].status = 'Completed';
+            purchaseOrders[poIndex].receivedDate = new Date().toISOString();
+
+            // Save to Firebase
+            Promise.all([
+                database.ref('products').set(products),
+                database.ref('purchaseOrders').set(purchaseOrders)
+            ]).then(() => {
+                showToast('Purchase order received and stock updated', 'success');
+                loadPurchaseOrderList();
+                loadInventory();
+                checkReorderAlerts();
+            }).catch(err => showToast('Error receiving purchase order: ' + err.message, 'error'));
+        }
+
+        function deletePurchaseOrder(id) {
+            if (!confirm('Are you sure you want to delete this purchase order?')) return;
+
+            purchaseOrders = purchaseOrders.filter(p => p.id !== id);
+            database.ref('purchaseOrders').set(purchaseOrders)
+                .then(() => {
+                    showToast('Purchase order deleted successfully', 'success');
+                    loadPurchaseOrderList();
+                })
+                .catch(err => showToast('Error deleting purchase order: ' + err.message, 'error'));
+        }
+
+        // Stock Transfer Functions
+        function openStockTransferModal() {
+            document.getElementById('stockTransferModal').classList.remove('hidden');
+            document.getElementById('stockTransferForm').reset();
+            document.getElementById('transferDate').valueAsDate = new Date();
+            
+            // Populate product dropdown
+            const select = document.getElementById('transferProduct');
+            select.innerHTML = '<option value="">Choose product</option>' + 
+                products.map(p => `<option value="${p.id}">${p.name} (Stock: ${p.stock})</option>`).join('');
+            
+            document.getElementById('currentStockInfo').style.display = 'none';
+        }
+
+        function closeStockTransferModalFn() {
+            document.getElementById('stockTransferModal').classList.add('hidden');
+            document.getElementById('stockTransferForm').reset();
+        }
+
+        function updateTransferProductInfo() {
+            const productId = document.getElementById('transferProduct').value;
+            const product = products.find(p => p.id === productId);
+            
+            if (product) {
+                document.getElementById('currentStockQty').textContent = product.stock || 0;
+                document.getElementById('currentStockLocation').textContent = product.location || 'Main Store';
+                document.getElementById('transferFrom').value = product.location || 'Main Store';
+                document.getElementById('currentStockInfo').style.display = 'block';
+            } else {
+                document.getElementById('currentStockInfo').style.display = 'none';
+            }
+        }
+
+        function saveStockTransfer(e) {
+            e.preventDefault();
+
+            const productId = document.getElementById('transferProduct').value;
+            const fromLocation = document.getElementById('transferFrom').value;
+            const toLocation = document.getElementById('transferTo').value;
+            const quantity = parseInt(document.getElementById('transferQuantity').value);
+            const reason = document.getElementById('transferReason').value.trim();
+            const date = document.getElementById('transferDate').value;
+
+            if (fromLocation === toLocation) {
+                showToast('From and To locations cannot be the same', 'error');
+                return;
+            }
+
+            const product = products.find(p => p.id === productId);
+            if (!product) {
+                showToast('Product not found', 'error');
+                return;
+            }
+
+            if (quantity > product.stock) {
+                showToast('Insufficient stock for transfer', 'error');
+                return;
+            }
+
+            const transferData = {
+                id: 'TRF' + Date.now(),
+                productId: productId,
+                productName: product.name,
+                fromLocation: fromLocation,
+                toLocation: toLocation,
+                quantity: quantity,
+                reason: reason,
+                date: date,
+                createdAt: new Date().toISOString(),
+                createdBy: currentUser
+            };
+
+            // Update product location
+            const productIndex = products.findIndex(p => p.id === productId);
+            products[productIndex].location = toLocation;
+
+            stockTransfers.push(transferData);
+
+            Promise.all([
+                database.ref('products').set(products),
+                database.ref('stockTransfers').set(stockTransfers)
+            ]).then(() => {
+                showToast('Stock transferred successfully', 'success');
+                closeStockTransferModalFn();
+                loadInventory();
+            }).catch(err => showToast('Error processing stock transfer: ' + err.message, 'error'));
+        }
+
+        // Stock Adjustment Functions
+        function openStockAdjustmentModal() {
+            document.getElementById('stockAdjustmentModal').classList.remove('hidden');
+            document.getElementById('stockAdjustmentForm').reset();
+            document.getElementById('adjustmentDate').valueAsDate = new Date();
+            
+            // Populate product dropdown
+            const select = document.getElementById('adjustmentProduct');
+            select.innerHTML = '<option value="">Choose product</option>' + 
+                products.map(p => `<option value="${p.id}">${p.name} (Stock: ${p.stock})</option>`).join('');
+            
+            document.getElementById('adjustmentCurrentStock').style.display = 'none';
+        }
+
+        function closeStockAdjustmentModalFn() {
+            document.getElementById('stockAdjustmentModal').classList.add('hidden');
+            document.getElementById('stockAdjustmentForm').reset();
+        }
+
+        function updateAdjustmentProductInfo() {
+            const productId = document.getElementById('adjustmentProduct').value;
+            const product = products.find(p => p.id === productId);
+            
+            if (product) {
+                document.getElementById('adjustmentCurrentQty').textContent = product.stock || 0;
+                document.getElementById('adjustmentCurrentStock').style.display = 'block';
+            } else {
+                document.getElementById('adjustmentCurrentStock').style.display = 'none';
+            }
+        }
+
+        function saveStockAdjustment(e) {
+            e.preventDefault();
+
+            const productId = document.getElementById('adjustmentProduct').value;
+            const adjustmentType = document.getElementById('adjustmentType').value;
+            const quantity = parseInt(document.getElementById('adjustmentQuantity').value);
+            const reason = document.getElementById('adjustmentReason').value;
+            const notes = document.getElementById('adjustmentNotes').value.trim();
+            const date = document.getElementById('adjustmentDate').value;
+
+            const product = products.find(p => p.id === productId);
+            if (!product) {
+                showToast('Product not found', 'error');
+                return;
+            }
+
+            const previousStock = product.stock || 0;
+            let newStock = previousStock;
+
+            if (adjustmentType === 'add') {
+                newStock = previousStock + quantity;
+            } else if (adjustmentType === 'remove') {
+                newStock = Math.max(0, previousStock - quantity);
+            } else if (adjustmentType === 'set') {
+                newStock = quantity;
+            }
+
+            const adjustmentData = {
+                id: 'ADJ' + Date.now(),
+                productId: productId,
+                productName: product.name,
+                adjustmentType: adjustmentType,
+                previousStock: previousStock,
+                newStock: newStock,
+                quantity: quantity,
+                reason: reason,
+                notes: notes,
+                date: date,
+                createdAt: new Date().toISOString(),
+                createdBy: currentUser
+            };
+
+            // Update product stock
+            const productIndex = products.findIndex(p => p.id === productId);
+            products[productIndex].stock = newStock;
+
+            stockAdjustments.push(adjustmentData);
+
+            Promise.all([
+                database.ref('products').set(products),
+                database.ref('stockAdjustments').set(stockAdjustments)
+            ]).then(() => {
+                showToast('Stock adjusted successfully', 'success');
+                closeStockAdjustmentModalFn();
+                loadInventory();
+                checkReorderAlerts();
+            }).catch(err => showToast('Error processing stock adjustment: ' + err.message, 'error'));
+        }
+
+        // Reorder Alert Functions
+        function checkReorderAlerts() {
+            const alertsSection = document.getElementById('reorderAlertsSection');
+            const alertsList = document.getElementById('reorderAlertsList');
+            const alertCount = document.getElementById('reorderAlertCount');
+
+            if (!alertsSection || !alertsList || !alertCount) return;
+
+            const lowStockProducts = products.filter(p => {
+                const reorderLevel = p.reorderLevel || 5;
+                return p.stock <= reorderLevel && p.stock > 0;
+            });
+
+            if (lowStockProducts.length === 0) {
+                alertsSection.style.display = 'none';
+                return;
+            }
+
+            alertsSection.style.display = 'block';
+            alertCount.textContent = lowStockProducts.length;
+
+            alertsList.innerHTML = lowStockProducts.map(p => {
+                const reorderLevel = p.reorderLevel || 5;
+                const reorderQty = Math.max(20, reorderLevel * 3);
+                const vendor = vendors.find(v => v.id === p.vendorId);
+                
+                return `
+                    <div style="background: rgba(255,255,255,0.05); padding: 12px; border-radius: 6px; border-left: 3px solid #ff6b6b;">
+                        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px;">
+                            <div>
+                                <strong style="color: #ff6b6b;">${p.name}</strong>
+                                <div style="font-size: 0.9rem; color: #aaa; margin-top: 4px;">
+                                    Current Stock: <strong>${p.stock}</strong> | Reorder Level: <strong>${reorderLevel}</strong>
+                                </div>
+                                ${vendor ? `<div style="font-size: 0.85rem; color: #999; margin-top: 2px;">Vendor: ${vendor.name}</div>` : ''}
+                            </div>
+                            <div style="display: flex; gap: 5px;">
+                                <button onclick="autoCreatePO('${p.id}', ${reorderQty})" class="btn btn-sm btn-success" style="padding: 6px 12px;">
+                                    <i class="fas fa-plus"></i> Order ${reorderQty}
+                                </button>
+                            </div>
+                        </div>
+                        <div style="font-size: 0.85rem; color: #f8961e;">
+                            <i class="fas fa-exclamation-circle"></i> Suggested reorder quantity: ${reorderQty} units
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function autoCreatePO(productId, quantity) {
+            const product = products.find(p => p.id === productId);
+            if (!product) return;
+
+            if (!product.vendorId) {
+                showToast('No vendor assigned to this product. Please assign a vendor first.', 'error');
+                return;
+            }
+
+            const vendor = vendors.find(v => v.id === product.vendorId);
+            if (!vendor) {
+                showToast('Vendor not found', 'error');
+                return;
+            }
+
+            const unitPrice = product.costPrice || product.price;
+            const subtotal = quantity * unitPrice;
+            const tax = subtotal * 0.18;
+            const total = subtotal + tax;
+
+            const poData = {
+                id: 'PO' + Date.now(),
+                poNumber: 'PO' + Date.now(),
+                vendorId: product.vendorId,
+                date: new Date().toISOString().split('T')[0],
+                expectedDate: null,
+                items: [{
+                    productId: product.id,
+                    productName: product.name,
+                    quantity: quantity,
+                    unitPrice: unitPrice,
+                    total: subtotal
+                }],
+                subtotal: subtotal,
+                tax: tax,
+                total: total,
+                notes: 'Auto-generated from reorder alert',
+                status: 'Pending',
+                createdAt: new Date().toISOString(),
+                createdBy: currentUser
+            };
+
+            purchaseOrders.push(poData);
+
+            database.ref('purchaseOrders').set(purchaseOrders)
+                .then(() => {
+                    showToast(`Purchase order created for ${product.name} (${quantity} units)`, 'success');
+                    openPurchaseOrderModal();
+                })
+                .catch(err => showToast('Error creating purchase order: ' + err.message, 'error'));
+        }
+
+        // Filter inventory by reorder level
+        function filterInventory(type) {
+            currentFilterType = type;
+            loadInventory();
+        }
+
+        // ==================== END STOCK MANAGEMENT FUNCTIONS ====================
+
         // Admin functions
         function manageUsers() {
             showToast('User management feature would be implemented here', "info");
